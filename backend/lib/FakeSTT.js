@@ -23,6 +23,7 @@ class FakeSTT {
             if (!this.isSpeaking) {
                 this.isSpeaking = true;
                 if (this.onSpeechStart) this.onSpeechStart();
+                this.startPartialEmission();
             }
             this.silenceStartTime = null;
         } else {
@@ -33,9 +34,27 @@ class FakeSTT {
                 } else if (Date.now() - this.silenceStartTime > this.silenceDuration) {
                     this.isSpeaking = false;
                     this.silenceStartTime = null;
+                    this.stopPartialEmission();
                     if (this.onSpeechEnd) this.onSpeechEnd();
+                    if (this.onTranscript) this.onTranscript({ type: "final", text: "Hello world" });
                 }
             }
+        }
+    }
+
+    startPartialEmission() {
+        if (this.partialInterval) clearInterval(this.partialInterval);
+        this.partialInterval = setInterval(() => {
+            if (this.onTranscript) {
+                this.onTranscript({ type: "partial", text: "Hello..." });
+            }
+        }, 200);
+    }
+
+    stopPartialEmission() {
+        if (this.partialInterval) {
+            clearInterval(this.partialInterval);
+            this.partialInterval = null;
         }
     }
 }

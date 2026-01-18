@@ -18,6 +18,16 @@ class MediaSession {
         this.ws = ws;
         this.state = STATES.IDLE;
         
+        // Metrics
+        this.metrics = {
+            connectionStart: Date.now(),
+            connectionEstablished: 0,
+            lastSpeechEnd: 0,
+            lastBotTrigger: 0,
+            lastTTSStart: 0,
+            lastSpeechStart: 0
+        };
+
         // RTCPeerConnection configuration
         this.peerConnection = new RTCPeerConnection({
             iceServers: [
@@ -46,9 +56,12 @@ class MediaSession {
 
     setupSTT() {
         this.stt.onSpeechStart = () => {
+            this.metrics.lastSpeechStart = Date.now();
             console.log(`[Session ${this.id}] Speech START detected`);
             
             if (this.state === STATES.SPEAKING) {
+                const bargeInLatency = Date.now() - this.metrics.lastSpeechStart;
+                console.log(`[Metrics] Barge-In Latency: ${bargeInLatency}ms`);
                 this.transitionTo(STATES.INTERRUPTED);
             } else if (this.state === STATES.LISTENING) {
                 this.transitionTo(STATES.PROCESSING);
@@ -57,12 +70,19 @@ class MediaSession {
 
         this.stt.onSpeechEnd = () => {
             console.log(`[Session ${this.id}] Speech END detected`);
+            this.metrics.lastSpeechEnd = Date.now();
+        };
+
+        this.stt.onTranscript = (data) => {
+            console.log(`[Session ${this.id}] STT: ${data.type} -> "${data.text}"`);
             
-            if (this.state === STATES.PROCESSING) {
-                // Simulate "AI" delay then speak
-                setTimeout(() => {
-                    this.transitionTo(STATES.SPEAKING);
-                }, 100); 
+            if (data.type === 'final' && this.state === STATES.PROCESSING) {
+                const sttLatency = Date.now() - this.metrics.lastSpeechEnd;
+                console.log(`[Metrics] STT Final Latency: ${sttLatency}ms`);
+                
+                // Trigger Bot Response
+                this.metrics.lastBotTrigger = Date.now();
+                this.transitionTo(STATES.SPEAKING); 
             }
         };
     }
@@ -87,15 +107,22 @@ class MediaSession {
                 // Waiting for end of query
                 break;
             case STATES.SPEAKING:
-                this.tts.start(() => {
-                     // On Complete
-                     this.transitionTo(STATES.LISTENING);
+                this.tts.start({
+                    onStart: () => {
+                         const ttsLatency = Date.now() - this.metrics.lastBotTrigger;
+                         this.metrics.lastTTSStart = Date.now(); // Record start for jitter calc if needed
+                         console.log(`[Metrics] TTS Streaming Latency: ${ttsLatency}ms`);
+                    },
+                    onComplete: () => {
+                         // On Complete
+                         this.transitionTo(STATES.LISTENING);
+                    }
                 });
                 break;
             case STATES.INTERRUPTED:
                 this.tts.stop();
-                // Immediately go back to listening after interruption
-                this.transitionTo(STATES.LISTENING);
+                // Immediately go back to processing to capture the interrupting speech
+                this.transitionTo(STATES.PROCESSING);
                 break;
         }
     }
@@ -114,6 +141,12 @@ class MediaSession {
 
     handleConnectionStateChange() {
         console.log(`[Session ${this.id}] Connection State: ${this.peerConnection.connectionState}`);
+        
+        if (this.peerConnection.connectionState === 'connected') {
+             this.metrics.connectionEstablished = Date.now();
+             console.log(`[Metrics] WebRTC Connection Time: ${this.metrics.connectionEstablished - this.metrics.connectionStart}ms`);
+        }
+
         if (this.peerConnection.connectionState === 'closed' || 
             this.peerConnection.connectionState === 'failed' ||
             this.peerConnection.connectionState === 'disconnected') {

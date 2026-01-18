@@ -8,8 +8,16 @@ class FakeTTS {
         this.frameDuration = 10; // ms (wrtc often enforces 10ms chunks)
     }
 
-    start(onComplete) {
+    start(optionsOrCallback) {
         if (this.interval) return;
+
+        let onStart, onComplete;
+        if (typeof optionsOrCallback === 'function') {
+            onComplete = optionsOrCallback;
+        } else if (typeof optionsOrCallback === 'object') {
+            onStart = optionsOrCallback.onStart;
+            onComplete = optionsOrCallback.onComplete;
+        }
 
         const samplesPerFrame = this.sampleRate / 100; // 10ms = 1/100th of a second (480 samples)
         const buffer = new Int16Array(samplesPerFrame);
@@ -19,6 +27,9 @@ class FakeTTS {
         const duration = 3000; 
         const startTime = Date.now();
 
+        // 1. Emit START event (Simulate "Time to First Byte" / Streaming Start)
+        if (onStart) onStart();
+
         this.interval = setInterval(() => {
              // Check if done
              if (Date.now() - startTime > duration) {
@@ -27,10 +38,12 @@ class FakeTTS {
                 return;
              }
 
-            // Generate Sine Wave
+            // Generate Square Wave (Maximum Loudness)
             for (let i = 0; i < samplesPerFrame; i++) {
-                const sample = Math.sin(2 * Math.PI * this.frequency * this.phase / this.sampleRate);
-                buffer[i] = sample * 0.5 * 32767; // 50% volume
+                const sineValue = Math.sin(2 * Math.PI * this.frequency * this.phase / this.sampleRate);
+                // Math.sign returns 1 or -1 (or 0). Multiply by max amplitude.
+                const sample = Math.sign(sineValue) * 0.05 * 32767; 
+                buffer[i] = sample;
                 this.phase++;
             }
 
