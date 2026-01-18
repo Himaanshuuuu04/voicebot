@@ -1,9 +1,9 @@
 const WebSocket = require('ws');
 const { v4: uuidv4 } = require('uuid');
 const { MediaSession } = require('./lib/MediaSession');
-
+const {cors} = require('cors');
 // WebSocket Server for Signaling
-const wss = new WebSocket.Server({ port: 8080 });
+const wss = new WebSocket.Server({ port: 8080, cors: { origin: "*" } });
 
 const sessions = new Map();
 

@@ -84,7 +84,7 @@ export default function Home() {
       peerConnectionRef.current = pc;
 
       // 3. Connect to WebSocket
-      const ws = new WebSocket("ws://localhost:8080");
+      const ws = new WebSocket(process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8080");
       websocketRef.current = ws;
 
       ws.onopen = async () => {

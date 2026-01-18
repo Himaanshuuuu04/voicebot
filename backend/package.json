@@ -13,6 +13,7 @@
   "type": "commonjs",
   "dependencies": {
     "@roamhq/wrtc": "^0.9.1",
+    "cors": "^2.8.5",
     "express": "^5.2.1",
     "uuid": "^13.0.0",
     "ws": "^8.19.0"
